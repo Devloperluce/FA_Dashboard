@@ -14,10 +14,14 @@ export function snapshotNews(team: Team): NewsResponse | null {
   const file = join(process.cwd(), "tests", "fixtures", "snapshots", `${team.id}.json`);
   if (!existsSync(file)) return null;
   const snap = JSON.parse(readFileSync(file, "utf8")) as SnapshotFile;
+  // 기사 사이 시간 간격은 그대로 두고, 가장 최근 기사가 "방금 전"이 되도록 날짜를 옮김
+  const latest = Math.max(...snap.batches.flatMap((b) => b.items.map((i) => Date.parse(i.publishedAt))));
+  const shift = Date.now() - 30 * 60_000 - latest;
   const batches = snap.batches.map((b) => ({
     lang: b.lang,
     items: b.items.map((i) => ({
       ...i,
+      publishedAt: new Date(Date.parse(i.publishedAt) + shift).toISOString(),
       title: stripSourceSuffix(i.title, i.source),
       source: cleanSource(i.source),
       teamFeed: b.teamFeed,

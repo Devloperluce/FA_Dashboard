@@ -26,9 +26,8 @@
   --shadow: none;
 }
 
-/* 라이트 모드: 기기(OS·브라우저) 설정을 따라 자동 전환 */
-@media (prefers-color-scheme: light) {
-  :root {
+/* 라이트 모드: html[data-theme] 로 전환 (시스템 설정 따름 / 직접 선택, layout의 스크립트가 정함) */
+:root[data-theme="light"] {
     color-scheme: light;
     --bg: #f4f4f1;
     --panel: #ffffff;
@@ -49,7 +48,6 @@
     --logo-tile: radial-gradient(circle at 50% 40%, #ffffff, #eceae4);
     --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.05);
   }
-}
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -292,13 +290,11 @@ svg.banner-badge { box-shadow: none !important; filter: drop-shadow(0 6px 14px r
 .badge-logo { background: var(--logo-tile); }
 .badge-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
-@media (prefers-color-scheme: light) {
-  .shell { --accent: var(--accent-l); --accent-ink: var(--accent-l-ink); }
-  .team-card { --card-accent: var(--card-accent-l); }
-  .t-item { background: var(--panel-2); }
-  .kpi.accent .kpi-value { text-shadow: none; }
-  .fav { box-shadow: var(--shadow); }
-}
+[data-theme="light"] .shell { --accent: var(--accent-l); --accent-ink: var(--accent-l-ink); }
+[data-theme="light"] .team-card { --card-accent: var(--card-accent-l); }
+[data-theme="light"] .t-item { background: var(--panel-2); }
+[data-theme="light"] .kpi.accent .kpi-value { text-shadow: none; }
+[data-theme="light"] .fav { box-shadow: var(--shadow); }
 
 /* ---------- 번역 ---------- */
 .title-wrap { display: grid; gap: 4px; justify-items: start; }
@@ -369,3 +365,10 @@ svg.banner-badge { box-shadow: none !important; filter: drop-shadow(0 6px 14px r
 .home-card:hover .home-go { opacity: 1; }
 .home-card:hover .new { display: none; }
 .home-skel { height: 90px; border-radius: 8px; background: linear-gradient(90deg, var(--panel-2) 0%, var(--line) 50%, var(--panel-2) 100%); background-size: 200% 100%; animation: sh 1.4s infinite; }
+
+/* ---------- 테마 선택 ---------- */
+.theme-toggle { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+.theme-toggle button { border: 0; background: transparent; color: var(--text-3); width: 30px; height: 28px; border-radius: 999px; display: grid; place-items: center; }
+.theme-toggle button:hover { color: var(--text); }
+.theme-toggle button.on { background: var(--text); color: var(--bg); }
+.topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }

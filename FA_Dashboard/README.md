@@ -20,14 +20,19 @@ npm test                  # 파싱·AI 응답 해석·분류 정확도 테스트
 |---|---|---|
 | `ANTHROPIC_API_KEY` | 선택 | 넣으면 **AI 브리핑**(3줄 요약·선수별 현황·AI 재분류·영문 제목 번역)이 켜짐. 없으면 규칙 기반으로 동작 |
 | `ANTHROPIC_MODEL` | 선택 | 기본 `claude-haiku-5-5` |
+| `NAVER_CLIENT_ID` / `NAVER_CLIENT_SECRET` | 권장 | 넣으면 **네이버 뉴스(스포츠)** 기사도 함께 수집. [네이버 개발자센터](https://developers.naver.com/apps)에서 애플리케이션 등록 → 사용 API '검색' 선택 후 발급 (무료, 하루 25,000회) |
+| `ENABLE_MLBTR` | 선택 | `1`이면 MLB 팀에 MLB Trade Rumors 팀별 피드 추가 (기본 꺼짐) |
 
 ## 데이터 흐름
 
 ```
 [브라우저] 팀 선택 ──▶ /api/news?team=mlb-nyy
                           │
-                          ├─ Google News RSS 검색 (국내 2~3개 + 해외 1개 검색어)
-                          ├─ MLB Trade Rumors 팀별 RSS (MLB만)
+                          ├─ Google News RSS 검색 (국내 1~2개 + 해외 1개 검색어)
+                          ├─ 네이버 뉴스 검색 API (키 있을 때, 네이버에서 열리는 제휴 언론사 기사만)
+                          ├─ (선택) MLB Trade Rumors 팀별 RSS
+                          ▼
+                 출처 필터 → 블로그·카페·티스토리·커뮤니티·SNS 글 제외 (lib/sources.ts)
                           ▼
                  parseRss  → 매체명 정리 ("머니투데이 - 머니투데이" 등)
                  mergeItems → KBO 계열사·e스포츠 기사 제외

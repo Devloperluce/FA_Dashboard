@@ -1,6 +1,8 @@
 import { XMLParser } from "fast-xml-parser";
 import { classify, type Status } from "./classify";
 import { isOtherTeamDeal } from "./perspective";
+import { isNonPress } from "./sources";
+import { fetchNaver, naverEnabled, naverQueries } from "./naver";
 import type { Sport, Team } from "./teams";
 import type { AiBrief } from "./ai";
 
@@ -81,7 +83,8 @@ export function buildQueries(team: Team, sport: Sport, isMlb: boolean): Query[] 
         lang: "en",
       },
     ];
-    const slug = MLBTR_SLUG[team.id];
+    // 출처는 Google News·네이버 뉴스만 쓰는 것이 기본. ENABLE_MLBTR=1 일 때만 MLB Trade Rumors 추가
+    const slug = process.env.ENABLE_MLBTR === "1" ? MLBTR_SLUG[team.id] : undefined;
     if (slug) {
       qs.push({
         q: `MLB Trade Rumors: ${slug}`,
@@ -144,9 +147,10 @@ export function parseRss(xml: string, fallbackSource = ""): RawItem[] {
   const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
   return list
     .map((it: Record<string, unknown>) => {
-      const srcNode = it.source as { "#text"?: string } | string | undefined;
+      const srcNode = it.source as { "#text"?: string; "@_url"?: string } | string | undefined;
       const source =
         typeof srcNode === "string" ? srcNode : srcNode?.["#text"] ?? "";
+      const sourceUrl = typeof srcNode === "string" ? "" : srcNode?.["@_url"] ?? "";
       // Google News 제목은 "헤드라인 - 매체명" 형식
       const title = source ? stripSourceSuffix(String(it.title ?? ""), source) : String(it.title ?? "").trim();
       const date = new Date(String(it.pubDate ?? ""));
@@ -155,9 +159,12 @@ export function parseRss(xml: string, fallbackSource = ""): RawItem[] {
         source: decodeEntities(cleanSource(source) || fallbackSource),
         link: String(it.link ?? ""),
         publishedAt: isNaN(date.getTime()) ? "" : date.toISOString(),
+        nonPress: isNonPress(source, sourceUrl),
       };
     })
-    .filter((x) => x.title && x.link && x.publishedAt);
+    // 블로그·카페·커뮤니티 글은 버리고 언론사 기사만
+    .filter((x) => x.title && x.link && x.publishedAt && !x.nonPress)
+    .map(({ nonPress: _drop, ...x }) => x);
 }
 
 function decodeEntities(s: string) {
@@ -310,11 +317,24 @@ export async function fetchTeamNews(
     }),
   );
 
+  // 네이버 뉴스(스포츠) — API 키가 있을 때만
+  const naverQs = naverEnabled() ? naverQueries(team, sport, isMlb) : [];
+  const naverBatches = await Promise.all(
+    naverQs.map(async (q) => {
+      try {
+        return { lang: "ko" as const, items: await fetchNaver(q) };
+      } catch (e) {
+        errors.push(`네이버 "${q}": ${(e as Error).message}`);
+        return { lang: "ko" as const, items: [] };
+      }
+    }),
+  );
+
   return {
     teamId: team.id,
     fetchedAt: new Date().toISOString(),
-    queries: queries.map((q) => q.q),
-    items: mergeItems(team, batches).slice(0, 150),
+    queries: [...queries.map((q) => q.q), ...naverQs.map((q) => `네이버: ${q}`)],
+    items: mergeItems(team, [...naverBatches, ...batches]).slice(0, 150),
     errors,
     ai: null,
   };

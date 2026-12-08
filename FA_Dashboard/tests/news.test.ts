@@ -2,6 +2,8 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { parseRss, mergeItems, buildQueries } from "../lib/news";
+import { parseNaver } from "../lib/naver";
+import { isNonPress, pressName } from "../lib/sources";
 import { teamById } from "../lib/teams";
 
 const read = (f: string) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8");
@@ -28,7 +30,10 @@ assert.equal(nonTender.status, "leaving");
 
 const q = buildQueries(teamById("mlb-lad")!, "baseball", true);
 assert.ok(q[0].q.includes('"다저스"'), "한글 별칭 검색: " + q[0].q);
-assert.ok(q.some((x) => x.url?.includes("los-angeles-dodgers")), "MLBTR 피드 포함");
+assert.ok(!q.some((x) => x.url), "기본 출처는 Google News만 (MLB Trade Rumors 꺼짐)");
+process.env.ENABLE_MLBTR = "1";
+assert.ok(buildQueries(teamById("mlb-lad")!, "baseball", true).some((x) => x.url?.includes("los-angeles-dodgers")), "ENABLE_MLBTR=1이면 포함");
+delete process.env.ENABLE_MLBTR;
 const tot = buildQueries(teamById("epl-mun")!, "soccer", false);
 assert.ok(tot[0].q.includes('"맨유"'), tot[0].q);
 
@@ -40,5 +45,20 @@ assert.equal(lad.otherTeam, true);
 const nym = mergeItems(teamById("mlb-nym")!, [{ lang: "en", items: skubal }])[0];
 assert.equal(nym.status, "done", "뒤에 붙은 물음 문장 때문에 루머로 내려가지 않음");
 assert.equal(nym.otherTeam, undefined);
+
+// 블로그·카페·커뮤니티 글은 언론사 기사가 아니므로 제외
+const blog = parseRss(read("google-blog.xml"));
+assert.deepEqual(blog.map((i) => i.source), ["FT스포츠"], "블로그·티스토리·커뮤니티 제외: " + blog.map((i) => i.source));
+assert.equal(isNonPress("Naver Blog"), true);
+assert.equal(isNonPress("넷플릭스", "https://www.netflix.com"), false, "x.com 같은 짧은 도메인이 다른 주소에 오인되지 않음");
+assert.equal(isNonPress("연합뉴스", "https://www.yna.co.kr"), false);
+
+// 네이버 뉴스: 네이버에서 열리는 제휴 언론사 기사만, 매체명은 원문 주소로
+const nv = parseNaver(JSON.parse(read("naver.json")));
+assert.equal(nv.length, 2, "네이버 밖 개인 사이트 링크 제외");
+assert.equal(nv[0].title, 'LG, FA 포수 박동원과 4년 계약…"잔류 확정"', "태그·엔티티 제거");
+assert.equal(nv[0].source, "연합뉴스");
+assert.equal(nv[1].source, "스포츠조선");
+assert.equal(pressName("https://osen.mt.co.kr/article/1"), "OSEN", "더 구체적인 도메인 우선");
 
 console.log("news tests OK");

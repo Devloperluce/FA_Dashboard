@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TeamPicker from "./TeamPicker";
 import Home from "./Home";
+import ThemeToggle from "./ThemeToggle";
 import DailyChart from "./DailyChart";
 import TeamBadge from "./TeamBadge";
 import { teamTheme, themeVars } from "@/lib/teamTheme";
@@ -280,6 +281,7 @@ export default function Dashboard() {
             <p>스토브리그 · 이적시장 실시간 현황</p>
           </div>
         </a>
+        <div className="topbar-right">
         <nav className="fav-tabs" aria-label="내 팀">
           {favorites.length > 0 && (
             <button className={`fav home-tab ${atHome && !picking ? "on" : ""}`} onClick={goHome} aria-current={atHome && !picking ? "page" : undefined}>
@@ -311,6 +313,8 @@ export default function Dashboard() {
             {picking ? "닫기" : "+ 팀 관리"}
           </button>
         </nav>
+        <ThemeToggle />
+        </div>
       </header>
 
       {picking && (
@@ -575,7 +579,9 @@ export default function Dashboard() {
               </section>
 
               <footer className="foot">
-                출처: Google News 검색{resolved.team.league === "mlb" ? " · MLB Trade Rumors" : ""} · 5분마다 갱신
+                출처: 언론사 기사만 (Google News
+                {data.queries.some((q) => q.startsWith("네이버")) ? " · 네이버 뉴스" : ""}
+                {data.items.some((i) => i.source === "MLB Trade Rumors") ? " · MLB Trade Rumors" : ""}, 블로그·카페·커뮤니티 제외) · 5분마다 갱신
                 {data.ai ? " · 분류·요약: AI" : " · 분류: 제목 키워드 규칙"} · 자동 판정이라 실제와 다를 수 있어요.
               </footer>
             </>
